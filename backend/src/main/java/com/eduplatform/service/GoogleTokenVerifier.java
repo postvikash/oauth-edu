@@ -1,13 +1,15 @@
 package com.eduplatform.service;
 
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.jwk.JWK;
-import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.JWSAlgorithmFamilyJWSKeySelector;
+import com.nimbusds.jose.jwk.source.RemoteJWKSet;
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import com.nimbusds.jwt.proc.*;
+import com.nimbusds.jwt.proc.BadJWTException;
+import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
+import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,44 +19,80 @@ import java.util.Date;
 
 @Service
 public class GoogleTokenVerifier {
-  private final String audienceClientId;
 
-  public GoogleTokenVerifier(@Value("${app.google.audience-client-id}") String audienceClientId) {
+  private final String audienceClientId;
+  private final ConfigurableJWTProcessor<SecurityContext> jwtProcessor;
+
+  public GoogleTokenVerifier(@Value("${app.google.audience-client-id}") String audienceClientId) throws Exception {
     this.audienceClientId = audienceClientId;
+
+    // Use Google's JWKS endpoint
+    JWKSource<SecurityContext> jwkSource =
+            new RemoteJWKSet<>(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+
+    // Processor that verifies RS256 signatures against JWKS
+    this.jwtProcessor = new DefaultJWTProcessor<>();
+    this.jwtProcessor.setJWSKeySelector(
+            new JWSVerificationKeySelector<>(JWSAlgorithm.RS256, jwkSource)
+    );
   }
 
   public GoogleUser verify(String idToken) {
     try {
+      // Parse & verify signature + get claims
       SignedJWT jwt = SignedJWT.parse(idToken);
-      JWKSet jwkSet = JWKSet.load(new URL("https://www.googleapis.com/oauth2/v3/certs"));
-      JWKSource<SecurityContext> jwkSource = (jwkSelector, context) -> jwkSelector.select(jwkSet);
+      JWTClaimsSet claims = jwtProcessor.process(jwt, null);
 
-      ConfigurableJWTProcessor<SecurityContext> jwtProcessor = new DefaultJWTProcessor<>();
-      JWSAlgorithmFamilyJWSKeySelector<SecurityContext> keySelector =
-        new JWSAlgorithmFamilyJWSKeySelector<>(jwt.getHeader().getAlgorithm(), jwkSource);
-      jwtProcessor.setJWSKeySelector(keySelector);
-
-      SecurityContext ctx = null;
-      jwtProcessor.process(jwt, ctx);
-
-      var claims = jwt.getJWTClaimsSet();
-      if (!claims.getAudience().contains(audienceClientId)) {
+      // Validate audience and expiration
+      if (claims.getAudience() == null || !claims.getAudience().contains(audienceClientId)) {
         throw new BadJWTException("Invalid audience");
       }
-      if (claims.getExpirationTime().before(Date.from(Instant.now()))) {
+      if (claims.getExpirationTime() == null ||
+              claims.getExpirationTime().before(Date.from(Instant.now()))) {
         throw new BadJWTException("Expired token");
       }
+
       String sub = claims.getSubject();
       String email = (String) claims.getClaim("email");
       Boolean emailVerified = (Boolean) claims.getClaim("email_verified");
       String name = (String) claims.getClaim("name");
       String picture = (String) claims.getClaim("picture");
-      return new GoogleUser(sub, email, emailVerified != null && emailVerified, name, picture);
+
+      return new GoogleUser(
+              sub,
+              email,
+              emailVerified != null && emailVerified,
+              name,
+              picture
+      );
+
     } catch (BadJWTException e) {
-      throw new RuntimeException("Invalid Google ID token: " + e.getMessage());
+      throw new RuntimeException("Invalid Google ID token: " + e.getMessage(), e);
     } catch (Exception e) {
-      throw new RuntimeException(e);
+      throw new RuntimeException("Failed to verify Google ID token", e);
     }
   }
-  public record GoogleUser(String sub, String email, boolean emailVerified, String name, String picture) {}
+
+  /** Plain POJO to avoid Lombok/Spring @Value name clash */
+  public static class GoogleUser {
+    private final String sub;
+    private final String email;
+    private final boolean emailVerified;
+    private final String name;
+    private final String picture;
+
+    public GoogleUser(String sub, String email, boolean emailVerified, String name, String picture) {
+      this.sub = sub;
+      this.email = email;
+      this.emailVerified = emailVerified;
+      this.name = name;
+      this.picture = picture;
+    }
+
+    public String getSub() { return sub; }
+    public String getEmail() { return email; }
+    public boolean isEmailVerified() { return emailVerified; }
+    public String getName() { return name; }
+    public String getPicture() { return picture; }
+  }
 }

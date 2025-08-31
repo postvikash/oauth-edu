@@ -1,3 +1,21 @@
+# Google OAuth Edu Platform — Local Run
+
+## Prereqs
+- JDK 17+
+- Maven 3.9+
+- Node 20+
+- PostgreSQL 14+
+- OpenSSL
+
+## Setup
+
+### Database
+```bash
+psql -d postgres -c "CREATE DATABASE edu;"
+psql -d postgres -c "CREATE USER edu_user WITH PASSWORD 'secret';"
+psql -d edu -c "GRANT ALL PRIVILEGES ON DATABASE edu TO edu_user;"
+psql -d edu -f infra/sql/ddl.sql    
+
 # oauth-edu
 
 Google OAuth2 login and JWT/refresh authentication for educational platforms.

@@ -1,0 +1,30 @@
+# Java / Maven
+target/
+*.log
+*.iml
+.idea/
+.project
+.settings/
+.classpath
+.mvn/wrapper/maven-wrapper.jar
+
+# Spring Boot
+*.pid
+*.hprof
+
+# Node / Vite
+node_modules/
+dist/
+*.local
+*.env
+.env.*      # ignore all env files
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+*.iws
+*.ipr

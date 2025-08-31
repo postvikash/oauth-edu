@@ -1,11 +1,12 @@
+# src/main/resources/application.yml
 server:
   port: 8080
 
 spring:
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/edu}
+    username: ${DB_USERNAME:edu_user}
+    password: ${DB_PASSWORD:secret}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -21,10 +22,10 @@ app:
     issuer: "edu-platform"
     access-token-ttl-seconds: 900
     refresh-token-ttl-days: 30
-    public-key-pem: ${JWT_PUBLIC_KEY_PEM}
-    private-key-pem: ${JWT_PRIVATE_KEY_PEM}
+    public-key-pem: ${JWT_PUBLIC_KEY_PEM}     # no default; required
+    private-key-pem: ${JWT_PRIVATE_KEY_PEM}   # no default; required
   google:
-    audience-client-id: ${GOOGLE_CLIENT_ID}
+    audience-client-id: ${GOOGLE_CLIENT_ID:39366266152-mcn3vsjirps13qc4q4e0j9sk4qntlbhe.apps.googleusercontent.com}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 

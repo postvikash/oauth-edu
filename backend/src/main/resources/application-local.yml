@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/edu
+    username: edu_user
+    password: secret
+
+app:
+  google:
+    audience-client-id: 39366266152-mcn3vsjirps13qc4q4e0j9sk4qntlbhe.apps.googleusercontent.com
+  cors:
+    allowed-origins: http://localhost:5173
