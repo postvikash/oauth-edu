@@ -1,0 +1,14 @@
+[Unit]
+Description=Edu OAuth Spring Boot
+After=network.target
+
+[Service]
+User=eduapp
+EnvironmentFile=/etc/eduapp.env
+WorkingDirectory=/opt/eduapp
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/eduapp/app.jar
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
